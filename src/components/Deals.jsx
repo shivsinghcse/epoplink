@@ -1,106 +1,122 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Tag, Clock, Filter, Flame, Zap, TrendingUp, ShoppingCart, Heart, Star, ArrowRight } from 'lucide-react';
+import { Tag, Clock, Filter, Flame, Zap, TrendingUp, ShoppingCart, Heart, Star, ArrowRight, Check } from 'lucide-react';
+import { useCart } from '../context/CartContext';
 import 'animate.css';
+
+const DEALS = [
+  {
+    id: 'deal-1',
+    name: 'Wireless Noise-Cancelling Headphones',
+    brand: 'SoundMax Pro',
+    originalPrice: 12999,
+    salePrice: 6499,
+    discount: 50,
+    image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&h=600&fit=crop',
+    rating: 4.8,
+    reviews: 2341,
+    category: 'electronics',
+    badge: 'Flash Sale',
+    endsInHours: 8,
+    stock: 12
+  },
+  {
+    id: 'deal-2',
+    name: 'Smart Fitness Watch Series 5',
+    brand: 'FitTech',
+    originalPrice: 8999,
+    salePrice: 4499,
+    discount: 50,
+    image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&h=600&fit=crop',
+    rating: 4.6,
+    reviews: 1876,
+    category: 'electronics',
+    badge: 'Best Seller',
+    endsInHours: 14,
+    stock: 8
+  },
+  {
+    id: 'deal-3',
+    name: 'Premium Leather Backpack',
+    brand: 'Urban Carry',
+    originalPrice: 4999,
+    salePrice: 2499,
+    discount: 50,
+    image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&h=600&fit=crop',
+    rating: 4.9,
+    reviews: 892,
+    category: 'fashion',
+    badge: 'Limited Stock',
+    endsInHours: 5,
+    stock: 5
+  },
+  {
+    id: 'deal-4',
+    name: 'Ergonomic Office Chair',
+    brand: 'ComfortPro',
+    originalPrice: 15999,
+    salePrice: 7999,
+    discount: 50,
+    image: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=600&h=600&fit=crop',
+    rating: 4.7,
+    reviews: 1203,
+    category: 'home',
+    badge: 'Hot Deal',
+    endsInHours: 22,
+    stock: 18
+  },
+  {
+    id: 'deal-5',
+    name: 'Portable Bluetooth Speaker',
+    brand: 'BassBoost',
+    originalPrice: 3999,
+    salePrice: 1599,
+    discount: 60,
+    image: 'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=600&h=600&fit=crop',
+    rating: 4.5,
+    reviews: 3421,
+    category: 'electronics',
+    badge: 'Flash Sale',
+    endsInHours: 3,
+    stock: 3
+  },
+  {
+    id: 'deal-6',
+    name: 'Organic Cotton Bed Sheets Set',
+    brand: 'SleepWell',
+    originalPrice: 3499,
+    salePrice: 1749,
+    discount: 50,
+    image: 'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?w=600&h=600&fit=crop',
+    rating: 4.8,
+    reviews: 756,
+    category: 'home',
+    badge: 'New Deal',
+    endsInHours: 18,
+    stock: 25
+  }
+];
 
 const Deals = () => {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [sortBy, setSortBy] = useState('discount');
   const [timeLeft, setTimeLeft] = useState({});
+  const [addedId, setAddedId] = useState(null);
 
-  // Mock deals data
-  const deals = [
-    {
-      id: 1,
-      name: 'Wireless Noise-Cancelling Headphones',
-      brand: 'SoundMax Pro',
-      originalPrice: 12999,
-      salePrice: 6499,
-      discount: 50,
-      image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&h=600&fit=crop',
-      rating: 4.8,
-      reviews: 2341,
-      category: 'electronics',
-      badge: 'Flash Sale',
-      endsIn: Date.now() + 8 * 60 * 60 * 1000, // 8 hours
-      stock: 12
-    },
-    {
-      id: 2,
-      name: 'Smart Fitness Watch Series 5',
-      brand: 'FitTech',
-      originalPrice: 8999,
-      salePrice: 4499,
-      discount: 50,
-      image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&h=600&fit=crop',
-      rating: 4.6,
-      reviews: 1876,
-      category: 'electronics',
-      badge: 'Best Seller',
-      endsIn: Date.now() + 14 * 60 * 60 * 1000, // 14 hours
-      stock: 8
-    },
-    {
-      id: 3,
-      name: 'Premium Leather Backpack',
-      brand: 'Urban Carry',
-      originalPrice: 4999,
-      salePrice: 2499,
-      discount: 50,
-      image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&h=600&fit=crop',
-      rating: 4.9,
-      reviews: 892,
-      category: 'fashion',
-      badge: 'Limited Stock',
-      endsIn: Date.now() + 5 * 60 * 60 * 1000, // 5 hours
-      stock: 5
-    },
-    {
-      id: 4,
-      name: 'Ergonomic Office Chair',
-      brand: 'ComfortPro',
-      originalPrice: 15999,
-      salePrice: 7999,
-      discount: 50,
-      image: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=600&h=600&fit=crop',
-      rating: 4.7,
-      reviews: 1203,
-      category: 'home',
-      badge: 'Hot Deal',
-      endsIn: Date.now() + 22 * 60 * 60 * 1000, // 22 hours
-      stock: 18
-    },
-    {
-      id: 5,
-      name: 'Portable Bluetooth Speaker',
-      brand: 'BassBoost',
-      originalPrice: 3999,
-      salePrice: 1599,
-      discount: 60,
-      image: 'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=600&h=600&fit=crop',
-      rating: 4.5,
-      reviews: 3421,
-      category: 'electronics',
-      badge: 'Flash Sale',
-      endsIn: Date.now() + 3 * 60 * 60 * 1000, // 3 hours
-      stock: 3
-    },
-    {
-      id: 6,
-      name: 'Organic Cotton Bed Sheets Set',
-      brand: 'SleepWell',
-      originalPrice: 3499,
-      salePrice: 1749,
-      discount: 50,
-      image: 'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?w=600&h=600&fit=crop',
-      rating: 4.8,
-      reviews: 756,
-      category: 'home',
-      badge: 'New Deal',
-      endsIn: Date.now() + 18 * 60 * 60 * 1000, // 18 hours
-      stock: 25
-    }
-  ];
+  // FIXED: Don't assume CartContext exports toggleWishlist / isInWishlist
+  // Works with: wishlist / wishlistItems, toggleWishlist / addToWishlist, removeFromWishlist
+  const cart = useCart();
+  const { addToCart } = cart;
+  const wishlist = cart.wishlist || cart.wishlistItems || [];
+  const toggleWishlistFn = cart.toggleWishlist || cart.toggleWishlistItem || null;
+  const addToWishlistFn = cart.addToWishlist || cart.addWishlistItem || null;
+  const removeFromWishlistFn = cart.removeFromWishlist || cart.removeWishlistItem || cart.removeFromWishlistItems || null;
+  const isInWishlistFn = cart.isInWishlist || null;
+
+  const isWished = (id) => {
+    if (isInWishlistFn) return !!isInWishlistFn(id);
+    return wishlist.some(item => (item?.id === id) || (item?.product?.id === id));
+  };
 
   const categories = [
     { value: 'all', label: 'All Deals' },
@@ -116,9 +132,13 @@ const Deals = () => {
     { value: 'ending', label: 'Ending Soon' }
   ];
 
-  // Countdown timer effect
+  const deals = useMemo(() => {
+    const now = Date.now();
+    return DEALS.map(d => ({ ...d, endsIn: now + d.endsInHours * 60 * 60 * 1000 }));
+  }, []);
+
   useEffect(() => {
-    const timer = setInterval(() => {
+    const tick = () => {
       const newTimeLeft = {};
       deals.forEach(deal => {
         const diff = deal.endsIn - Date.now();
@@ -132,13 +152,13 @@ const Deals = () => {
         }
       });
       setTimeLeft(newTimeLeft);
-    }, 1000);
-
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [deals]);
 
-  // Filter and sort deals
-  const filteredDeals = deals
+  const filteredDeals = [...deals]
     .filter(deal => selectedCategory === 'all' || deal.category === selectedCategory)
     .sort((a, b) => {
       switch (sortBy) {
@@ -172,22 +192,45 @@ const Deals = () => {
     }
   };
 
+  const toProduct = (deal) => ({
+    id: deal.id,
+    name: deal.name,
+    brand: deal.brand,
+    price: deal.salePrice,
+    originalPrice: deal.originalPrice,
+    image: deal.image,
+    category: deal.category,
+    rating: deal.rating,
+    reviews: deal.reviews,
+    discount: deal.discount,
+  });
+
   const handleAddToCart = (deal) => {
-    console.log('Add to cart from deals:', {
-      productId: deal.id,
-      name: deal.name,
-      salePrice: deal.salePrice,
-      discount: deal.discount,
-      timestamp: new Date().toISOString()
-    });
+    addToCart(toProduct(deal));
+    setAddedId(deal.id);
+    setTimeout(() => setAddedId(null), 1500);
   };
 
   const handleWishlist = (deal) => {
-    console.log('Add to wishlist from deals:', {
-      productId: deal.id,
-      name: deal.name,
-      timestamp: new Date().toISOString()
-    });
+    const product = toProduct(deal);
+    const already = isWished(deal.id);
+
+    // Case 1: Context has a real toggle -> use it
+    if (toggleWishlistFn) {
+      toggleWishlistFn(product);
+      return;
+    }
+    // Case 2: Context only has add + remove -> toggle manually
+    if (already && removeFromWishlistFn) {
+      removeFromWishlistFn(deal.id);
+      return;
+    }
+    if (!already && addToWishlistFn) {
+      addToWishlistFn(product);
+      return;
+    }
+    // Case 3: Nothing matched -> show what context actually has, so we can fix it in 1 go
+    console.error('Deals wishlist: no usable function in CartContext. Keys:', Object.keys(cart));
   };
 
   return (
@@ -246,13 +289,15 @@ const Deals = () => {
       {/* Deals Grid */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
-          {filteredDeals.map((deal, index) => (
+          {filteredDeals.map((deal, index) => {
+            const wished = isWished(deal.id);
+            const added = addedId === deal.id;
+            return (
             <div
               key={deal.id}
               className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden hover:shadow-2xl transition-all duration-300 hover:scale-[1.02] animate__animated animate__fadeInUp"
               style={{ animationDelay: `${index * 50}ms` }}
             >
-              {/* Image + Badges */}
               <div className="relative aspect-square bg-gray-100 overflow-hidden group">
                 <img
                   src={deal.image}
@@ -269,9 +314,10 @@ const Deals = () => {
                 </div>
                 <button
                   onClick={() => handleWishlist(deal)}
+                  aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'}
                   className="absolute top-3 right-3 w-10 h-10 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-white hover:scale-110 transition-all duration-200"
                 >
-                  <Heart className="w-5 h-5 text-gray-700" />
+                  <Heart className={`w-5 h-5 ${wished ? 'fill-red-500 text-red-500' : 'text-gray-700'}`} />
                 </button>
                 {deal.stock < 10 && (
                   <div className="absolute bottom-3 left-3 bg-orange-500 text-white px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1">
@@ -281,7 +327,6 @@ const Deals = () => {
                 )}
               </div>
 
-              {/* Content */}
               <div className="p-5">
                 <div className="text-xs font-semibold text-indigo-600 uppercase tracking-wide mb-1">
                   {deal.brand}
@@ -290,7 +335,6 @@ const Deals = () => {
                   {deal.name}
                 </h3>
 
-                {/* Rating */}
                 <div className="flex items-center gap-2 mb-3">
                   <div className="flex items-center gap-1">
                     <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
@@ -299,7 +343,6 @@ const Deals = () => {
                   <span className="text-sm text-gray-500">({deal.reviews})</span>
                 </div>
 
-                {/* Price */}
                 <div className="flex items-baseline gap-2 mb-4">
                   <span className="text-2xl font-extrabold text-gray-900">
                     ₹{deal.salePrice.toLocaleString()}
@@ -309,7 +352,6 @@ const Deals = () => {
                   </span>
                 </div>
 
-                {/* Countdown Timer */}
                 {timeLeft[deal.id] && (
                   <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
                     <div className="flex items-center gap-2 text-xs font-semibold text-red-700 mb-2">
@@ -341,17 +383,17 @@ const Deals = () => {
                   </div>
                 )}
 
-                {/* Add to Cart Button */}
                 <button
                   onClick={() => handleAddToCart(deal)}
-                  className="w-full flex items-center justify-center gap-2 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg transition-all duration-200 hover:scale-105 hover:shadow-lg hover:shadow-indigo-500/25"
+                  className={`w-full flex items-center justify-center gap-2 py-3 text-white font-semibold rounded-lg transition-all duration-200 hover:scale-105 hover:shadow-lg ${added ? 'bg-green-600 hover:bg-green-700' : 'bg-indigo-600 hover:bg-indigo-700 hover:shadow-indigo-500/25'}`}
                 >
-                  <ShoppingCart className="w-5 h-5" />
-                  Add to Cart
+                  {added ? <Check className="w-5 h-5" /> : <ShoppingCart className="w-5 h-5" />}
+                  {added ? 'Added to Cart!' : 'Add to Cart'}
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
 
         {filteredDeals.length === 0 && (
@@ -363,7 +405,6 @@ const Deals = () => {
         )}
       </section>
 
-      {/* Bottom CTA */}
       <section className="bg-gradient-to-r from-indigo-600 to-violet-600 py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <TrendingUp className="w-12 h-12 text-white mx-auto mb-4" />

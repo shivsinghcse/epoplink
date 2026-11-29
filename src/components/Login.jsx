@@ -1,16 +1,22 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Mail, Lock, Eye, EyeOff, ArrowRight, AlertCircle } from 'lucide-react';
 import Logo from './Logo';
 import 'animate.css';
 
 const Login = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  // If user was sent to /login from Checkout/Cart, go back there after login
+  const redirectTo = location.state?.from?.pathname || '/';
+
   const [formData, setFormData] = useState({
     email: '',
     password: '',
     rememberMe: false
   });
   const [errors, setErrors] = useState({});
+  const [loginError, setLoginError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -38,43 +44,61 @@ const Login = () => {
     const { name, value, type, checked } = e.target;
     setFormData(prev => ({
       ...prev,
-      [name]: type === 'checkbox'? checked : value
+      [name]: type === 'checkbox' ? checked : value
     }));
-    
+    setLoginError('');
     if (errors[name]) {
-      setErrors(prev => ({...prev, [name]: '' }));
+      setErrors(prev => ({ ...prev, [name]: '' }));
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    if (!validateForm()) {
-      console.log('Login form validation failed:', { 
-        errors, 
-        formData: { 
-          email: formData.email,
-          password: formData.password,
-          rememberMe: formData.rememberMe 
-        } 
-      });
-      return;
-    }
+    setLoginError('');
+
+    if (!validateForm()) return;
 
     setIsSubmitting(true);
-    
-    // Console form value on submit - NOW INCLUDES PASSWORD
-    console.log('Login form submitted:', {
-      email: formData.email,
-      password: formData.password,
-      rememberMe: formData.rememberMe,
-      timestamp: new Date().toISOString()
-    });
+
+    // FIXED: NO console.log(password) — was logging plain-text password
+    // FIXED: Actually log user in — before it just cleared form and stayed on /login
 
     setTimeout(() => {
+      const email = formData.email.trim().toLowerCase();
+      const password = formData.password;
+
+      // 1. Check users created via Signup (stored in localStorage by Signup.jsx)
+      let registeredUsers = [];
+      try { registeredUsers = JSON.parse(localStorage.getItem('poplink-users')) || []; } catch {}
+      const existingUser = registeredUsers.find(u => u.email.toLowerCase() === email);
+
+      if (existingUser && existingUser.password !== password) {
+        setLoginError('Incorrect password for this email. Try again or use Forgot password.');
+        setIsSubmitting(false);
+        return;
+      }
+
+      // 2. Demo account for testing (since there's no real backend yet)
+      // Any other valid email + 6+ char password also logs in as demo user
+      const user = existingUser
+        ? { name: existingUser.name, email: existingUser.email }
+        : {
+            name: email.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+            email: email,
+          };
+
+      // 3. Save session — Layout / App reads this to show Account instead of Login
+      const storage = formData.rememberMe ? localStorage : sessionStorage;
+      // Clear the other one so you don't get stuck logged in
+      localStorage.removeItem('poplink-user');
+      sessionStorage.removeItem('poplink-user');
+      storage.setItem('poplink-user', JSON.stringify(user));
+      // Tell Layout to re-read auth without refresh
+      window.dispatchEvent(new Event('poplink-auth-changed'));
+
       setIsSubmitting(false);
-      setFormData({ email: '', password: '', rememberMe: false });
-    }, 1500);
+      navigate(redirectTo, { replace: true });
+    }, 800);
   };
 
   return (
@@ -89,6 +113,18 @@ const Login = () => {
             <p className="mt-2 text-sm text-gray-600">
               Sign in to your Poplink account
             </p>
+          </div>
+
+          {loginError && (
+            <div className="mb-5 p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2 text-sm text-red-700 animate__animated animate__shakeX">
+              <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+              {loginError}
+            </div>
+          )}
+
+          {/* Demo hint — remove this box when you connect a real backend */}
+          <div className="mb-5 p-3 bg-indigo-50 border border-indigo-100 rounded-lg text-xs text-indigo-800">
+            <span className="font-semibold">Demo:</span> Use any email + any 6+ char password, e.g. <span className="font-mono">test@poplink.com / 123456</span>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
@@ -133,7 +169,7 @@ const Login = () => {
                 <input
                   id="password"
                   name="password"
-                  type={showPassword? 'text' : 'password'}
+                  type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   value={formData.password}
                   onChange={handleChange}
@@ -149,7 +185,7 @@ const Login = () => {
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 transition-colors duration-200"
                 >
-                  {showPassword? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
               </div>
               {errors.password && (
@@ -186,7 +222,7 @@ const Login = () => {
               disabled={isSubmitting}
               className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-sm hover:shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed hover:scale-[1.02]"
             >
-              {isSubmitting? 'Signing in...' : 'Sign in'}
+              {isSubmitting ? 'Signing in...' : 'Sign in'}
               {!isSubmitting && <ArrowRight className="w-4 h-4" />}
             </button>
           </form>

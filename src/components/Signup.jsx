@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { User, Mail, Lock, Eye, EyeOff, Phone, UserPlus } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { User, Mail, Lock, Eye, EyeOff, Phone, UserPlus, AlertCircle, CheckCircle } from 'lucide-react';
 import Logo from './Logo';
 import 'animate.css';
 
 const Signup = () => {
+  const navigate = useNavigate();
+
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -15,6 +17,7 @@ const Signup = () => {
   });
 
   const [errors, setErrors] = useState({});
+  const [signupError, setSignupError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -57,7 +60,7 @@ const Signup = () => {
     // Confirm Password validation
     if (!formData.confirmPassword) {
       newErrors.confirmPassword = 'Please confirm your password';
-    } else if (formData.password!== formData.confirmPassword) {
+    } else if (formData.password !== formData.confirmPassword) {
       newErrors.confirmPassword = 'Passwords do not match';
     }
 
@@ -72,52 +75,65 @@ const Signup = () => {
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
     setFormData(prev => ({
-     ...prev,
-      [name]: type === 'checkbox'? checked : value
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value
     }));
+    setSignupError('');
 
     // Clear error for this field when user starts typing
     if (errors[name]) {
-      setErrors(prev => ({...prev, [name]: '' }));
+      setErrors(prev => ({ ...prev, [name]: '' }));
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSignupError('');
     setIsSubmitting(true);
 
     const validationErrors = validateForm();
 
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
-      console.log('Signup form validation failed:', validationErrors);
+      // FIXED: no console.log of form data — before it logged password hash placeholder + user data
       setIsSubmitting(false);
       return;
     }
 
-    // Console form value on submit
-    console.log('Signup form submitted:', {
-      fullName: formData.fullName.trim(),
-      email: formData.email.trim().toLowerCase(),
-      phone: formData.phone.replace(/\D/g, ''),
-      password: '[REDACTED]',
-      agreeToTerms: formData.agreeToTerms,
-      timestamp: new Date().toISOString()
-    });
+    // FIXED: Actually create account — before it just cleared the form and stayed on /signup,
+    // so Login could never log into it
 
-    // Simulate API call
     setTimeout(() => {
+      const name = formData.fullName.trim();
+      const email = formData.email.trim().toLowerCase();
+      const phone = formData.phone.replace(/\D/g, '');
+      const password = formData.password;
+
+      // 1. Read existing users — same key Login.jsx reads: 'poplink-users'
+      let users = [];
+      try { users = JSON.parse(localStorage.getItem('poplink-users')) || []; } catch { users = []; }
+
+      // 2. Duplicate email check
+      if (users.some(u => u.email.toLowerCase() === email)) {
+        setSignupError('An account with this email already exists. Please sign in instead.');
+        setErrors(prev => ({ ...prev, email: 'This email is already registered' }));
+        setIsSubmitting(false);
+        return;
+      }
+
+      // 3. Save new user (demo only — no real backend, so plain localStorage)
+      // NOTE: In a real app never store plain password in localStorage, use a backend + hashed password
+      users.push({ name, email, phone, password, createdAt: new Date().toISOString() });
+      localStorage.setItem('poplink-users', JSON.stringify(users));
+
+      // 4. Auto-login — same session key Login + App.jsx use: 'poplink-user'
+      localStorage.setItem('poplink-user', JSON.stringify({ name, email }));
+      window.dispatchEvent(new Event('poplink-auth-changed'));
+
       setIsSubmitting(false);
-      // Reset form after successful submission
-      setFormData({
-        fullName: '',
-        email: '',
-        phone: '',
-        password: '',
-        confirmPassword: '',
-        agreeToTerms: false
-      });
-    }, 1500);
+      // Go home logged-in. Change to navigate('/login', { state: { justSignedUp: true } }) if you want them to login manually instead
+      navigate('/', { replace: true });
+    }, 800);
   };
 
   return (
@@ -139,6 +155,13 @@ const Signup = () => {
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-4 shadow-xl sm:rounded-2xl sm:px-10 border border-gray-100">
+          {signupError && (
+            <div className="mb-5 p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2 text-sm text-red-700 animate__animated animate__shakeX">
+              <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+              <span>{signupError} <Link to="/login" className="font-semibold underline">Sign in</Link></span>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Full Name */}
             <div>
@@ -153,10 +176,11 @@ const Signup = () => {
                   id="fullName"
                   name="fullName"
                   type="text"
+                  autoComplete="name"
                   value={formData.fullName}
                   onChange={handleChange}
                   className={`block w-full pl-10 pr-3 py-2.5 border ${
-                    errors.fullName? 'border-red-300' : 'border-gray-300'
+                    errors.fullName ? 'border-red-300' : 'border-gray-300'
                   } rounded-lg text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-200`}
                   placeholder="John Doe"
                 />
@@ -179,10 +203,11 @@ const Signup = () => {
                   id="email"
                   name="email"
                   type="email"
+                  autoComplete="email"
                   value={formData.email}
                   onChange={handleChange}
                   className={`block w-full pl-10 pr-3 py-2.5 border ${
-                    errors.email? 'border-red-300' : 'border-gray-300'
+                    errors.email ? 'border-red-300' : 'border-gray-300'
                   } rounded-lg text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-200`}
                   placeholder="you@example.com"
                 />
@@ -205,10 +230,11 @@ const Signup = () => {
                   id="phone"
                   name="phone"
                   type="tel"
+                  autoComplete="tel"
                   value={formData.phone}
                   onChange={handleChange}
                   className={`block w-full pl-10 pr-3 py-2.5 border ${
-                    errors.phone? 'border-red-300' : 'border-gray-300'
+                    errors.phone ? 'border-red-300' : 'border-gray-300'
                   } rounded-lg text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-200`}
                   placeholder="9876543210"
                 />
@@ -230,11 +256,12 @@ const Signup = () => {
                 <input
                   id="password"
                   name="password"
-                  type={showPassword? 'text' : 'password'}
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
                   value={formData.password}
                   onChange={handleChange}
                   className={`block w-full pl-10 pr-10 py-2.5 border ${
-                    errors.password? 'border-red-300' : 'border-gray-300'
+                    errors.password ? 'border-red-300' : 'border-gray-300'
                   } rounded-lg text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-200`}
                   placeholder="••••••••"
                 />
@@ -243,7 +270,7 @@ const Signup = () => {
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
                 >
-                  {showPassword? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                 </button>
               </div>
               {errors.password && (
@@ -263,11 +290,12 @@ const Signup = () => {
                 <input
                   id="confirmPassword"
                   name="confirmPassword"
-                  type={showConfirmPassword? 'text' : 'password'}
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
                   value={formData.confirmPassword}
                   onChange={handleChange}
                   className={`block w-full pl-10 pr-10 py-2.5 border ${
-                    errors.confirmPassword? 'border-red-300' : 'border-gray-300'
+                    errors.confirmPassword ? 'border-red-300' : 'border-gray-300'
                   } rounded-lg text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-200`}
                   placeholder="••••••••"
                 />
@@ -276,7 +304,7 @@ const Signup = () => {
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                   className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
                 >
-                  {showConfirmPassword? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                 </button>
               </div>
               {errors.confirmPassword && (
@@ -322,7 +350,7 @@ const Signup = () => {
                 disabled={isSubmitting}
                 className="w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all duration-200 hover:scale-[1.02] hover:shadow-lg hover:shadow-indigo-500/25 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
               >
-                {isSubmitting? (
+                {isSubmitting ? (
                   <>
                     <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                     Creating Account...

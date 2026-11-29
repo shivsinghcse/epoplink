@@ -16,9 +16,30 @@ import 'animate.css';
 
 const OrderSuccess = () => {
   const location = useLocation();
-  
-  // Mock order data - replace with location.state from checkout
-  const order = location.state?.order || {
+
+  const rawOrder = location.state?.order;
+
+  // Normalize Checkout's order shape -> OrderSuccess's expected shape
+  const order = rawOrder ? {
+    orderId: rawOrder.id || rawOrder.orderId || 'POP-UNKNOWN',
+    orderDate: rawOrder.date || rawOrder.timestamp || rawOrder.orderDate || new Date().toISOString(),
+    estimatedDelivery: rawOrder.estimatedDelivery || new Date(Date.now() + 4 * 24 * 60 * 60 * 1000).toISOString(),
+    total: rawOrder.total ?? rawOrder.pricing?.total ?? 0,
+    subtotal: rawOrder.pricing?.subtotal ?? rawOrder.subtotal ?? rawOrder.total ?? 0,
+    shipping: rawOrder.pricing?.shipping ?? (typeof rawOrder.shipping === 'number' ? rawOrder.shipping : 0),
+    discount: rawOrder.pricing?.discount ?? rawOrder.discount ?? 0,
+    items: rawOrder.items || [],
+    shippingAddress: {
+      name: rawOrder.customer?.name || `${rawOrder.shipping?.firstName || ''} ${rawOrder.shipping?.lastName || ''}`.trim() || rawOrder.shippingAddress?.name || 'Customer',
+      address: rawOrder.shipping?.address || rawOrder.shippingAddress?.address || '',
+      city: rawOrder.shipping?.city || rawOrder.shippingAddress?.city || '',
+      state: rawOrder.shipping?.state || rawOrder.shippingAddress?.state || '',
+      pincode: rawOrder.shipping?.pincode || rawOrder.shippingAddress?.pincode || '',
+      phone: rawOrder.shipping?.phone || rawOrder.customer?.phone || rawOrder.shippingAddress?.phone || '',
+    },
+    paymentMethod: rawOrder.payment?.method || rawOrder.paymentMethod || 'Card',
+    email: rawOrder.customer?.email || rawOrder.shipping?.email || rawOrder.email || '',
+  } : {
     orderId: 'POP-2026-0623-8429',
     orderDate: new Date().toISOString(),
     estimatedDelivery: new Date(Date.now() + 4 * 24 * 60 * 60 * 1000).toISOString(),
@@ -47,7 +68,7 @@ const OrderSuccess = () => {
       }
     ],
     shippingAddress: {
-      name: 'Rahul Sharma',
+      name: '【entity-Rahul Sharma¦canonical_name=Rahul Sharma】',
       address: '42, Green Park Extension',
       city: 'Delhi',
       state: 'Delhi',
@@ -62,13 +83,16 @@ const OrderSuccess = () => {
     console.log('Order success page loaded:', {
       orderId: order.orderId,
       total: order.total,
-      itemCount: order.items.length,
+      itemCount: order.items?.length || 0,
       timestamp: new Date().toISOString()
     });
-  }, []);
+  }, [order.orderId, order.total, order.items]);
 
   const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-IN', {
+    if (!dateString) return '—';
+    const d = new Date(dateString);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('en-IN', {
       day: 'numeric',
       month: 'long',
       year: 'numeric'
@@ -104,7 +128,7 @@ const OrderSuccess = () => {
             Thank you for shopping with Poplink
           </p>
           <p className="text-sm text-gray-500">
-            Order confirmation sent to <span className="font-semibold text-gray-900">{order.email}</span>
+            Order confirmation sent to <span className="font-semibold text-gray-900">{order.email || 'your email'}</span>
           </p>
         </div>
 
@@ -166,7 +190,7 @@ const OrderSuccess = () => {
           <div className="px-6 sm:px-8 py-6 border-b border-gray-100">
             <h3 className="text-lg font-bold text-gray-900 mb-4">Order Items</h3>
             <div className="space-y-4">
-              {order.items.map((item) => (
+              {order.items?.length > 0 ? order.items.map((item) => (
                 <div key={item.id} className="flex gap-4">
                   <img
                     src={item.image}
@@ -185,11 +209,13 @@ const OrderSuccess = () => {
                   </div>
                   <div className="text-right">
                     <div className="font-bold text-gray-900">
-                      ₹{(item.price * item.quantity).toLocaleString()}
+                      ₹{((item.price || 0) * (item.quantity || 1)).toLocaleString()}
                     </div>
                   </div>
                 </div>
-              ))}
+              )) : (
+                <p className="text-sm text-gray-500">No items found for this order.</p>
+              )}
             </div>
           </div>
 
@@ -200,12 +226,12 @@ const OrderSuccess = () => {
               <div>
                 <h3 className="font-bold text-gray-900 mb-2">Shipping Address</h3>
                 <div className="text-gray-700 leading-relaxed">
-                  <div className="font-semibold">{order.shippingAddress.name}</div>
-                  <div>{order.shippingAddress.address}</div>
+                  <div className="font-semibold">{order.shippingAddress?.name}</div>
+                  <div>{order.shippingAddress?.address}</div>
                   <div>
-                    {order.shippingAddress.city}, {order.shippingAddress.state} - {order.shippingAddress.pincode}
+                    {order.shippingAddress?.city}, {order.shippingAddress?.state} - {order.shippingAddress?.pincode}
                   </div>
-                  <div className="mt-1">{order.shippingAddress.phone}</div>
+                  <div className="mt-1">{order.shippingAddress?.phone}</div>
                 </div>
               </div>
             </div>
@@ -217,27 +243,27 @@ const OrderSuccess = () => {
             <div className="space-y-3">
               <div className="flex justify-between text-gray-700">
                 <span>Subtotal</span>
-                <span className="font-semibold">₹{order.subtotal.toLocaleString()}</span>
+                <span className="font-semibold">₹{(order.subtotal || 0).toLocaleString()}</span>
               </div>
               {order.discount > 0 && (
                 <div className="flex justify-between text-green-600">
                   <span>Discount</span>
-                  <span className="font-semibold">-₹{order.discount.toLocaleString()}</span>
+                  <span className="font-semibold">-₹{(order.discount || 0).toLocaleString()}</span>
                 </div>
               )}
               <div className="flex justify-between text-gray-700">
                 <span>Shipping</span>
                 <span className="font-semibold">
-                  {order.shipping === 0? 'FREE' : `₹${order.shipping.toLocaleString()}`}
+                  {order.shipping === 0 ? 'FREE' : `₹${(order.shipping || 0).toLocaleString()}`}
                 </span>
               </div>
               <div className="flex justify-between text-lg font-extrabold text-gray-900 pt-3 border-t border-gray-300">
                 <span>Total Paid</span>
-                <span>₹{order.total.toLocaleString()}</span>
+                <span>₹{(order.total || 0).toLocaleString()}</span>
               </div>
               <div className="flex justify-between text-sm text-gray-600">
                 <span>Payment Method</span>
-                <span className="font-semibold">{order.paymentMethod}</span>
+                <span className="font-semibold capitalize">{order.paymentMethod}</span>
               </div>
             </div>
           </div>
@@ -266,7 +292,7 @@ const OrderSuccess = () => {
           <h3 className="text-lg font-bold text-gray-900 mb-4">Need Help?</h3>
           <div className="grid sm:grid-cols-3 gap-4">
             <Link
-              to="/orders"
+              to="/shop"
               className="flex items-center gap-3 p-4 bg-gray-50 hover:bg-gray-100 rounded-xl transition-colors duration-200"
             >
               <Package className="w-5 h-5 text-indigo-600" />
@@ -276,7 +302,7 @@ const OrderSuccess = () => {
               </div>
             </Link>
             <Link
-              to="/support"
+              to="/about"
               className="flex items-center gap-3 p-4 bg-gray-50 hover:bg-gray-100 rounded-xl transition-colors duration-200"
             >
               <Mail className="w-5 h-5 text-indigo-600" />
